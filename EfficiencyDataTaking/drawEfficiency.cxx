@@ -14,6 +14,8 @@
 //   root -l 'drawEfficiency.cxx("2022,2023,2024,2025,2026")'     // Run 3 only
 //   root -l 'drawEfficiency.cxx("2026", "_test")'
 //
+// NB: the first min_lumi = 50 pb^-1 of each year are not drawn (included in the cumulative sums)
+//
 
 #include "tdrstyle.C"
 
@@ -43,7 +45,7 @@ TLegend* makeLegend(std::map<int, std::vector<std::pair<TGraph*, TString> > >& e
 }
 
 
-void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,2024,2025,2026", TString suffix = "", float y_min = 88, float y_max = 100, float x_min_log = 0.01, float y_min_log = 50) {
+void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,2024,2025,2026", TString suffix = "", float y_min = 88, float y_max = 100, float x_min_log = 0.05, float y_min_log = 50, float min_lumi = 0.05) {
 
   setTDRStyle();
   gStyle->SetOptStat(0);
@@ -88,6 +90,8 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
       sum_delivered += delivered;
       sum_recorded  += recorded;
       if (sum_delivered <= 0) continue;
+      //---- do not draw the first min_lumi [fb^-1] of each year (still included in the cumulative sums)
+      if (sum_delivered / 1000. < min_lumi) continue;
       gr->SetPoint(gr->GetN(), sum_delivered / 1000., 100. * sum_recorded / sum_delivered);
       nfills++;
     }
