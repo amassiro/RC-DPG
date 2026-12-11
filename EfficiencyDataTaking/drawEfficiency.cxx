@@ -10,13 +10,23 @@
 //
 // Run:
 //   root -l drawEfficiency.cxx
+//   (needs tdrstyle.C, CMS TDR style)
 //   root -l 'drawEfficiency.cxx("2022,2023,2024,2025,2026")'     // Run 3 only
 //   root -l 'drawEfficiency.cxx("2026", "_test")'
 //
 
+#include "tdrstyle.C"
+
 void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,2024,2025,2026", TString suffix = "", float y_min = 88, float y_max = 100, float x_min_log = 0.01, float y_min_log = 50) {
 
+  setTDRStyle();
   gStyle->SetOptStat(0);
+  //---- canvas taller than the TDR one (legend on top): smaller text sizes
+  gStyle->SetLabelSize(0.035, "XYZ");
+  gStyle->SetTitleSize(0.04, "XYZ");
+  gStyle->SetTitleXOffset(1.2);
+  gStyle->SetTitleYOffset(1.7);
+  gStyle->SetLegendFont(42);
 
   //---- same colour code as the ATLAS plot: Run 1 orange/red, Run 2 blues, Run 3 greens
   std::map<TString, int> colors = {
@@ -26,14 +36,14 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   };
 
   TCanvas* cc = new TCanvas ("cc", "", 800, 750);
-  cc->SetGrid();
-  cc->SetLeftMargin(0.13);
-  cc->SetBottomMargin(0.11);
+  // cc->SetGrid();
+  cc->SetLeftMargin(0.16);
+  cc->SetBottomMargin(0.13);
   cc->SetRightMargin(0.05);
   cc->SetTopMargin(0.22);
 
   //---- legend above the plot, full width: one column per LHC run, "<year>, sqrt(s)"
-  TLegend* leg = new TLegend (0.13, 0.79, 0.95, 0.985);
+  TLegend* leg = new TLegend (0.16, 0.79, 0.95, 0.985);
   leg->SetMargin(0.22);
   leg->SetTextSize(0.024);
   leg->SetBorderSize(1);
@@ -101,7 +111,6 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   TH1F* frame = cc->DrawFrame(0, y_min, x_max > 0 ? 1.1 * x_max : 1, y_max);
   frame->GetXaxis()->SetTitle("Delivered integrated luminosity [fb^{-1}]");
   frame->GetYaxis()->SetTitle("Cumulative recording efficiency [%]");
-  frame->GetYaxis()->SetTitleOffset(1.35);
 
   for (auto gr : graphs) {
     gr->Draw(gr->GetN() > 5 ? "L" : "LP");
@@ -122,10 +131,10 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
 
   //---- same, log scale on x
   TCanvas* cc_log = new TCanvas ("cc_log", "", 800, 750);
-  cc_log->SetGrid();
+  // cc_log->SetGrid();
   cc_log->SetLogx();
-  cc_log->SetLeftMargin(0.13);
-  cc_log->SetBottomMargin(0.11);
+  cc_log->SetLeftMargin(0.16);
+  cc_log->SetBottomMargin(0.13);
   cc_log->SetRightMargin(0.05);
   cc_log->SetTopMargin(0.22);
 
@@ -133,7 +142,6 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   frame_log->GetXaxis()->SetTitle("Delivered integrated luminosity [fb^{-1}]");
   frame_log->GetXaxis()->SetNoExponent();
   frame_log->GetYaxis()->SetTitle("Cumulative recording efficiency [%]");
-  frame_log->GetYaxis()->SetTitleOffset(1.35);
 
   for (auto gr : graphs) {
     gr->Draw(gr->GetN() > 5 ? "L" : "LP");
