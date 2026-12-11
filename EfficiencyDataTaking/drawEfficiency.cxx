@@ -17,15 +17,40 @@
 
 #include "tdrstyle.C"
 
+//---- legend without border (as in the ATLAS plot), one column per group of LHC runs
+//     TLegend is filled by rows: transpose to have one group per column
+TLegend* makeLegend(std::map<int, std::vector<std::pair<TGraph*, TString> > >& entries, std::map<int, int> run_to_column, float x1, float y1, float x2, float y2, float text_size) {
+  std::map<int, std::vector<std::pair<TGraph*, TString> > > columns;
+  for (auto& e : entries) {
+    for (auto& g : e.second) columns[run_to_column[e.first]].push_back(g);
+  }
+  unsigned int nrows = 0;
+  for (auto& c : columns) nrows = std::max(nrows, (unsigned int) c.second.size());
+
+  TLegend* leg = new TLegend (x1, y1, x2, y2);
+  leg->SetNColumns(columns.size());
+  leg->SetMargin(0.18);
+  leg->SetTextSize(text_size);
+  leg->SetBorderSize(0);
+  leg->SetFillStyle(0);
+  for (unsigned int iRow = 0; iRow < nrows; iRow++) {
+    for (auto& c : columns) {
+      if (iRow < c.second.size()) leg->AddEntry(c.second.at(iRow).first, c.second.at(iRow).second, "l");
+      else                        leg->AddEntry((TObject*) 0, "", "");
+    }
+  }
+  return leg;
+}
+
+
 void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,2024,2025,2026", TString suffix = "", float y_min = 88, float y_max = 100, float x_min_log = 0.01, float y_min_log = 50) {
 
   setTDRStyle();
   gStyle->SetOptStat(0);
-  //---- canvas taller than the TDR one (legend on top): smaller text sizes
-  gStyle->SetLabelSize(0.035, "XYZ");
-  gStyle->SetTitleSize(0.04, "XYZ");
-  gStyle->SetTitleXOffset(1.2);
-  gStyle->SetTitleYOffset(1.7);
+  gStyle->SetLabelSize(0.04, "XYZ");
+  gStyle->SetTitleSize(0.045, "XYZ");
+  gStyle->SetTitleXOffset(1.1);
+  gStyle->SetTitleYOffset(1.5);
   gStyle->SetLegendFont(42);
 
   //---- same colour code as the ATLAS plot: Run 1 orange/red, Run 2 blues, Run 3 greens
@@ -34,20 +59,6 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
     {"2015", TColor::GetColor("#6495ed")}, {"2016", TColor::GetColor("#7070f0")}, {"2017", TColor::GetColor("#3333cc")}, {"2018", TColor::GetColor("#000080")},
     {"2022", TColor::GetColor("#6b9b6b")}, {"2023", TColor::GetColor("#006400")}, {"2024", TColor::GetColor("#33cc33")}, {"2025", TColor::GetColor("#a0e8a0")}, {"2026", TColor::GetColor("#00ff00")}
   };
-
-  TCanvas* cc = new TCanvas ("cc", "", 800, 750);
-  // cc->SetGrid();
-  cc->SetLeftMargin(0.16);
-  cc->SetBottomMargin(0.13);
-  cc->SetRightMargin(0.05);
-  cc->SetTopMargin(0.22);
-
-  //---- legend above the plot, full width: one column per LHC run, "<year>, sqrt(s)"
-  TLegend* leg = new TLegend (0.16, 0.79, 0.95, 0.985);
-  leg->SetMargin(0.22);
-  leg->SetTextSize(0.024);
-  leg->SetBorderSize(1);
-  leg->SetFillColor(kWhite);
 
   TObjArray* list_years = years.Tokenize(",");
   std::vector<TGraph*> graphs;
@@ -93,20 +104,23 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
     graphs.push_back(gr);
     TString sqrts = year.Atoi() < 2012 ? "7" : (year.Atoi() < 2014 ? "8" : (year.Atoi() < 2019 ? "13" : "13.6"));
     int run = year.Atoi() < 2014 ? 1 : (year.Atoi() < 2019 ? 2 : 3);
-    entries[run].push_back(std::make_pair(gr, year + ",  #sqrt{s} = " + sqrts + " TeV"));
+    entries[run].push_back(std::make_pair(gr, year + ", #sqrt{s} = " + sqrts + " TeV"));
     if (sum_delivered / 1000. > x_max) x_max = sum_delivered / 1000.;
   }
 
-  //---- TLegend is filled by rows: transpose to have one run per column
-  unsigned int nrows = 0;
-  for (auto& e : entries) nrows = std::max(nrows, (unsigned int) e.second.size());
-  leg->SetNColumns(entries.size());
-  for (unsigned int iRow = 0; iRow < nrows; iRow++) {
-    for (auto& e : entries) {
-      if (iRow < e.second.size()) leg->AddEntry(e.second.at(iRow).first, e.second.at(iRow).second, "l");
-      else                        leg->AddEntry((TObject*) 0, "", "");
-    }
-  }
+  TLatex* tex = new TLatex ();
+  tex->SetNDC();
+  tex->SetTextSize(0.045);
+  tex->SetTextFont(42);
+
+  //
+  // linear scale
+  //
+  TCanvas* cc = new TCanvas ("cc", "", 800, 600);
+  cc->SetLeftMargin(0.16);
+  cc->SetBottomMargin(0.13);
+  cc->SetRightMargin(0.05);
+  cc->SetTopMargin(0.07);
 
   TH1F* frame = cc->DrawFrame(0, y_min, x_max > 0 ? 1.1 * x_max : 1, y_max);
   frame->GetXaxis()->SetTitle("Delivered integrated luminosity [fb^{-1}]");
@@ -115,13 +129,15 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   for (auto gr : graphs) {
     gr->Draw(gr->GetN() > 5 ? "L" : "LP");
   }
+
+  //---- legend inside, on top (efficiency > 95% only at the very beginning of each year)
+  TLegend* leg = makeLegend(entries, {{1, 1}, {2, 2}, {3, 3}}, 0.19, 0.61, 0.94, 0.92, 0.028);
   leg->Draw();
 
-  TLatex* tex = new TLatex ();
-  tex->SetNDC();
-  tex->SetTextSize(0.04);
+  tex->SetTextAlign(11);
+  tex->DrawLatex(0.16, 0.945, "#bf{CMS} #it{Online}");
   tex->SetTextAlign(31);
-  tex->DrawLatex(0.93, 0.73, "#bf{CMS} #it{Online}, pp");
+  tex->DrawLatex(0.95, 0.945, "pp collisions");
 
   cc->SaveAs("efficiency" + suffix + ".pdf");
   cc->SaveAs("efficiency" + suffix + ".eps");
@@ -129,14 +145,15 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   // cc->SaveAs("efficiency" + suffix + ".png");
   gSystem->Exec("gs -q -dSAFER -dEPSCrop -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -r150 -sDEVICE=png16m -o efficiency" + suffix + ".png efficiency" + suffix + ".eps");
 
-  //---- same, log scale on x
-  TCanvas* cc_log = new TCanvas ("cc_log", "", 800, 750);
-  // cc_log->SetGrid();
+  //
+  // log scale on x
+  //
+  TCanvas* cc_log = new TCanvas ("cc_log", "", 800, 600);
   cc_log->SetLogx();
   cc_log->SetLeftMargin(0.16);
   cc_log->SetBottomMargin(0.13);
   cc_log->SetRightMargin(0.05);
-  cc_log->SetTopMargin(0.22);
+  cc_log->SetTopMargin(0.07);
 
   TH1F* frame_log = cc_log->DrawFrame(x_min_log, y_min_log, x_max > 0 ? 2 * x_max : 1, y_max);
   frame_log->GetXaxis()->SetTitle("Delivered integrated luminosity [fb^{-1}]");
@@ -146,8 +163,15 @@ void drawEfficiency(TString years = "2011,2012,2015,2016,2017,2018,2022,2023,202
   for (auto gr : graphs) {
     gr->Draw(gr->GetN() > 5 ? "L" : "LP");
   }
-  leg->Draw();
-  tex->DrawLatex(0.93, 0.73, "#bf{CMS} #it{Online}, pp");
+
+  //---- legend inside, bottom right (low efficiency region empty for large lumi): Run 1 + Run 2 | Run 3
+  TLegend* leg_log = makeLegend(entries, {{1, 1}, {2, 1}, {3, 2}}, 0.52, 0.16, 0.95, 0.47, 0.025);
+  leg_log->Draw();
+
+  tex->SetTextAlign(11);
+  tex->DrawLatex(0.16, 0.945, "#bf{CMS} #it{Online}");
+  tex->SetTextAlign(31);
+  tex->DrawLatex(0.95, 0.945, "pp collisions");
 
   cc_log->SaveAs("efficiency_logx" + suffix + ".pdf");
   cc_log->SaveAs("efficiency_logx" + suffix + ".eps");
